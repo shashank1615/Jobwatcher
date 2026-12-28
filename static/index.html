@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Watcher</title>
+<style nonce="{{NONCE}}">
+:root{color-scheme:light dark;--bg:#f5f7f6;--card:#fff;--ink:#17211d;--dim:#5a6862;--line:#dbe2de;--accent:#0b6b4f;--on:#fff;--soft:#e2f0ea;--bad:#a3261b;--badbg:#fbe9e7}
+@media(prefers-color-scheme:dark){:root{--bg:#121715;--card:#1b2220;--ink:#e8eeeb;--dim:#9daba5;--line:#303a36;--accent:#6fd0ae;--on:#0c1a15;--soft:#20372f;--bad:#ff9d92;--badbg:#3a201d}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,sans-serif}
+main,header>div{max-width:940px;margin:auto;padding:0 20px}
+header{background:var(--card);border-bottom:1px solid var(--line)}
+header>div{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;padding-top:14px;padding-bottom:14px}
+h1{font-size:19px;margin:0}
+h2{font-size:17px;margin:0 0 12px}
+nav{display:flex;gap:4px}
+#status{color:var(--dim);font-size:13px;margin-left:auto}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:7px;padding:6px 12px}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.55;cursor:default}
+button[aria-pressed=true],nav button[aria-current=page]{background:var(--soft);border-color:var(--accent);color:var(--accent)}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:7px 10px}
+.notice{margin:16px 0 0;padding:10px 14px;border-radius:8px;background:var(--soft)}
+.notice.bad{background:var(--badbg);color:var(--bad)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 10px}
+#q{flex:1 1 220px}
+#count{color:var(--dim);font-size:13px;margin:0 0 8px}
+ul{list-style:none;margin:0;padding:0}
+#jobs>li{background:var(--card);border:1px solid var(--line);border-bottom-width:0;padding:13px 16px;display:flex;gap:16px;align-items:center}
+#jobs>li:first-child{border-radius:10px 10px 0 0}
+#jobs>li:last-child{border-radius:0 0 10px 10px;border-bottom-width:1px}
+#jobs>li:only-child{border-radius:10px}
+.info{flex:1;min-width:0;overflow-wrap:anywhere}
+.info a{color:var(--ink);font-weight:600;text-decoration:none}
+.info a:hover{color:var(--accent);text-decoration:underline}
+.sub{color:var(--dim);font-size:13.5px}
+.tag{display:inline-block;font-size:12px;border-radius:5px;padding:0 7px;margin-left:6px;background:var(--soft);color:var(--accent)}
+.tag.new{background:var(--accent);color:var(--on)}
+.acts{display:flex;gap:6px}
+.acts button{font-size:13px;padding:4px 9px}
+#more{margin:14px auto;display:block}
+section.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:20px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+label.field{display:block;font-size:13.5px;color:var(--dim)}
+label.field input,label.field textarea{display:block;width:100%;margin-top:4px;color:var(--ink);font-size:15px}
+.checks{display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.help{color:var(--dim);font-size:13.5px;margin:0 0 14px}
+.help a{color:var(--accent)}
+#feeds li{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+#feeds .info{font-size:14px}
+.err{color:var(--bad);font-size:13px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);max-width:90vw;background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px}
+@media(max-width:640px){#jobs>li{flex-direction:column;align-items:stretch;gap:8px}#status{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<header><div>
+  <h1>Job Watcher</h1>
+  <nav aria-label="Pages">
+    <button id="tab-jobs" aria-current="page">Jobs</button>
+    <button id="tab-settings">Settings</button>
+  </nav>
+  <span id="status" role="status">Loading…</span>
+  <button id="check">Check now</button>
+</div></header>
+<main>
+  <div id="notices"></div>
+  <div id="page-jobs">
+    <div class="filters">
+      <input id="q" type="search" placeholder="Search title, company or place" aria-label="Search jobs">
+      <select id="role" aria-label="Role"><option value="">All roles</option></select>
+      <select id="when" aria-label="Date"><option value="0">Any date</option><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="14">Last 14 days</option></select>
+      <select id="view" aria-label="Show"><option value="open">Open jobs</option><option value="new">New since setup</option><option value="saved">Saved</option><option value="applied">Applied</option><option value="hidden">Hidden</option></select>
+      <button id="remote" aria-pressed="false">Remote only</button>
+    </div>
+    <p id="count"></p>
+    <ul id="jobs"></ul>
+    <button id="more" hidden>Show more</button>
+  </div>
+  <div id="page-settings" hidden>
+    <section class="panel">
+      <h2>Email alerts</h2>
+      <p class="help">Use a personal Gmail as the sender; school accounts often block this. Turn on 2-Step Verification, then <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">create an app password</a> and paste it below. It is stored in your Mac's Keychain.</p>
+      <div class="grid">
+        <label class="field">Send from<input id="sender" type="email" autocomplete="off"></label>
+        <label class="field">Send alerts to<input id="recipient" type="email" autocomplete="off"></label>
+        <label class="field">App password<input id="password" type="password" autocomplete="new-password"></label>
+        <label class="field">Mail server<input id="smtp_host"></label>
+        <label class="field">Mail server port<input id="smtp_port" inputmode="numeric"></label>
+      </div>
+      <div class="row"><button class="main" id="save-mail">Save email settings</button><button id="test">Send test email</button></div>
+    </section>
+    <section class="panel">
+      <h2>What to look for</h2>
+      <div class="checks" id="roles"></div>
+      <div class="grid">
+        <label class="field">Also match these words (comma separated)<input id="include_words"></label>
+        <label class="field">Never match these words (comma separated)<input id="exclude_words"></label>
+        <label class="field">Minutes between checks (15 or more)<input id="interval_minutes" inputmode="numeric"></label>
+      </div>
+      <div class="row"><button class="main" id="save-match">Save</button></div>
+    </section>
+    <section class="panel">
+      <h2>Sources</h2>
+      <p class="help">To add a company, open its careers page and copy a link that starts with boards.greenhouse.io, job-boards.greenhouse.io, jobs.lever.co or jobs.ashbyhq.com.</p>
+      <div class="grid">
+        <label class="field">Company name<input id="co-name"></label>
+        <label class="field">Job board link<input id="co-link" type="url"></label>
+      </div>
+      <div class="row"><button class="main" id="co-add">Add company</button></div>
+      <br><ul id="feeds"></ul>
+    </section>
+  </div>
+</main>
+<div id="toast" role="alert" hidden></div>
+<script nonce="{{NONCE}}">
+"use strict";
+const TOKEN = "{{TOKEN}}", $ = id => document.getElementById(id);
+const ROLES = {software:"Software", web:"Web", qa:"QA", data:"Data", it:"IT", custom:"Your words"};
+let jobs = [], status = null, limit = 100, seenCheck = null;
+
+function el(tag, text, cls){ const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+let toastTimer;
+function toast(text){ $("toast").textContent = text; $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 6000); }
+async function api(path, body){
+  const r = await fetch("/api/" + path, body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json","X-Token":TOKEN}, body:JSON.stringify(body)});
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || "Request failed");
+  return data;
+}
+function act(button, work){
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try { await work(); } catch (e) { toast(e instanceof TypeError ? "Job Watcher is not running." : e.message); }
+    button.disabled = false;
+  });
+}
+function ago(t){
+  const m = Math.round((Date.now()/1000 - t)/60);
+  return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m/60) + " h ago" : new Date(t*1000).toLocaleDateString(undefined,{month:"short",day:"numeric"});
+}
+
+function drawJobs(){
+  const q = $("q").value.trim().toLowerCase(), role = $("role").value, view = $("view").value;
+  const since = +$("when").value ? Date.now()/1000 - $("when").value*86400 : 0, remote = $("remote").getAttribute("aria-pressed") === "true";
+  const list = jobs.filter(j =>
+    (view === "hidden" ? j.hidden : !j.hidden) && (view !== "saved" || j.saved) && (view !== "applied" || j.applied) &&
+    (view !== "new" || j.fresh) && (view === "saved" || view === "applied" || !j.closed) &&
+    (!role || j.roles.includes(role)) && j.posted >= since && (!remote || j.remote) &&
+    (!q || (j.title + " " + j.company + " " + j.locations.join(" ")).toLowerCase().includes(q)));
+  $("count").textContent = list.length + (list.length === 1 ? " job" : " jobs");
+  $("jobs").replaceChildren(...list.slice(0, limit).map(row));
+  if (!list.length) $("jobs").append(el("li", !status || !status.last_check ? "The first check is running. Jobs will appear in about a minute." : "No jobs match these filters."));
+  $("more").hidden = list.length <= limit;
+}
+function row(j){
+  const li = el("li"), info = el("div", null, "info"), a = el("a", j.title);
+  a.href = j.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+  info.append(a);
+  if (j.fresh && Date.now()/1000 - j.first_seen < 172800) info.append(el("span", "New", "tag new"));
+  j.roles.forEach(r => info.append(el("span", ROLES[r], "tag")));
+  if (j.closed) info.append(el("span", "Closed", "tag"));
+  let place = j.locations.slice(0,3).join("; ") || "Location not stated";
+  if (j.locations.length > 3) place += " +" + (j.locations.length - 3) + " more";
+  if (j.location_note) place += " (" + j.location_note.toLowerCase() + ")";
+  const date = new Date(j.posted*1000).toLocaleDateString(undefined,{month:"short",day:"numeric"});
+  info.append(el("div", j.company + " · " + place + " · Posted " + date, "sub"));
+  const acts = el("div", null, "acts");
+  for (const [flag, on, off] of [["saved","Saved","Save"],["applied","Applied","Applied?"],["hidden","Unhide","Hide"]]){
+    const b = el("button", j[flag] ? on : off);
+    b.setAttribute("aria-pressed", !!j[flag]);
+    b.setAttribute("aria-label", (j[flag] ? on : off) + ": " + j.title);
+    act(b, async () => { await api("job", {id:j.id, flag, value:!j[flag]}); j[flag] = !j[flag]; drawJobs(); });
+    acts.append(b);
+  }
+  li.append(info, acts);
+  return li;
+}
+
+function drawStatus(){
+  const s = status, c = s.last_check;
+  let text = s.running ? "Checking now…" : c ? "Checked " + ago(c.at) : "Waiting for first check";
+  if (!s.running && c) text += " · next " + (s.next_check*1000 <= Date.now() ? "shortly" : "at " + new Date(s.next_check*1000).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}));
+  if (s.last_email) text += " · last email " + ago(s.last_email.at);
+  $("status").textContent = text;
+  $("check").disabled = s.running;
+  const notes = [];
+  if (s.mail_missing) notes.push(["Email alerts are off until you add these in Settings: " + s.mail_missing + ".", ""]);
+  if (s.mail_error) notes.push([s.mail_error + " Unsent jobs will be tried again at the next check.", "bad"]);
+  if (s.error) notes.push(["The last check failed: " + s.error, "bad"]);
+  const broken = s.feeds.filter(f => f.error);
+  if (broken.length) notes.push([broken.length + " of " + s.feeds.length + " sources could not be read: " + broken.slice(0,5).map(f => f.name).join(", ") + (broken.length > 5 ? "…" : "") + ".", "bad"]);
+  $("notices").replaceChildren(...notes.map(([t, c]) => el("p", t, "notice " + c)));
+  $("feeds").replaceChildren(...s.feeds.map(f => {
+    const li = el("li"), info = el("div", null, "info");
+    info.append(el("span", f.name), el("span", f.kind === "list" ? "Internship list" : f.kind[0].toUpperCase() + f.kind.slice(1), "tag"));
+    info.append(f.error ? el("div", f.error, "err") : el("div", f.ok ? "Read " + ago(f.ok) : "Not read yet", "sub"));
+    li.append(info);
+    if (f.token){
+      const b = el("button", "Remove"); b.setAttribute("aria-label", "Remove " + f.name);
+      act(b, async () => { await api("company-remove", {board:f.kind, token:f.token}); toast("Removed " + f.name); await refresh(); });
+      li.append(b);
+    }
+    return li;
+  }));
+}
+function fillSettings(){
+  const s = status.settings;
+  for (const k of ["sender","recipient","smtp_host","smtp_port","interval_minutes"]) $(k).value = s[k];
+  for (const k of ["include_words","exclude_words"]) $(k).value = s[k].join(", ");
+  $("password").placeholder = status.has_password ? "Saved. Leave blank to keep it." : "";
+  $("roles").replaceChildren(...["software","web","qa","data","it"].map(r => {
+    const l = el("label"), i = el("input"); i.type = "checkbox"; i.value = r; i.checked = s.roles.includes(r);
+    l.append(i, " " + ROLES[r]); return l;
+  }));
+}
+async function loadJobs(){ jobs = await api("jobs"); drawJobs(); }
+async function refresh(){
+  status = await api("status"); drawStatus();
+  const at = status.last_check ? status.last_check.at : 0;
+  if (at !== seenCheck){ seenCheck = at; await loadJobs(); }
+}
+async function poll(){
+  try { await refresh(); } catch (e) { $("status").textContent = "Job Watcher is not running. Reload this page once it is."; }
+  setTimeout(poll, status && status.running ? 2000 : 15000);
+}
+
+for (const [k, v] of Object.entries(ROLES)) { const o = el("option", v); o.value = k; $("role").append(o); }
+for (const id of ["q","role","when","view"]) $(id).addEventListener("input", () => { limit = 100; drawJobs(); });
+$("remote").addEventListener("click", () => { $("remote").setAttribute("aria-pressed", $("remote").getAttribute("aria-pressed") !== "true"); limit = 100; drawJobs(); });
+$("more").addEventListener("click", () => { limit += 100; drawJobs(); });
+for (const name of ["jobs","settings"]) $("tab-" + name).addEventListener("click", () => {
+  for (const n of ["jobs","settings"]) { $("page-" + n).hidden = n !== name; n === name ? $("tab-" + n).setAttribute("aria-current","page") : $("tab-" + n).removeAttribute("aria-current"); }
+  if (name === "settings" && status) fillSettings();
+});
+act($("check"), async () => { await api("check", {}); status.running = true; drawStatus(); setTimeout(() => refresh().catch(() => {}), 1500); });
+async function saveMail(){
+  const body = {}; for (const k of ["sender","recipient","smtp_host","smtp_port"]) body[k] = $(k).value;
+  await api("settings", body);
+  if ($("password").value) { await api("password", {password:$("password").value}); $("password").value = ""; }
+  await refresh(); fillSettings();
+}
+act($("save-mail"), async () => { await saveMail(); toast("Saved. Send a test email to confirm it works."); });
+act($("test"), async () => { await saveMail(); toast("Sending…"); await api("test-email", {}); toast("Test email sent. Check the inbox, and spam too."); await refresh(); });
+const words = id => $(id).value.split(",").map(w => w.trim()).filter(Boolean);
+act($("save-match"), async () => {
+  await api("settings", {roles:[...$("roles").querySelectorAll("input:checked")].map(i => i.value), include_words:words("include_words"), exclude_words:words("exclude_words"), interval_minutes:$("interval_minutes").value});
+  await refresh(); await loadJobs(); fillSettings(); toast("Saved");
+});
+act($("co-add"), async () => { const r = await api("company-add", {name:$("co-name").value, link:$("co-link").value}); $("co-name").value = $("co-link").value = ""; toast(r.message); await refresh(); });
+poll();
+</script>
+</body>
+</html>
