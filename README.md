@@ -3,6 +3,8 @@
 Emails you when new software, web, QA, data and IT internships are posted (US and remote).
 The interface is at <http://127.0.0.1:8765>, on this Mac only.
 
+![The Job Watcher page: a searchable list of internships with role tags and filters](docs/screenshot.png)
+
 ## Set up
 1. Run `./install.sh`. It starts now and at every login.
 2. Open the interface, go to **Settings**, and fill in the sender, recipient and app password.
@@ -30,3 +32,6 @@ It does not cover LinkedIn, Indeed or Handshake. Use their own job alerts for th
 ## Commands
 - Stop and remove from login: `./uninstall.sh`
 - Tests: `/usr/bin/python3 -W ignore -m unittest tests.test_jobwatcher`
+
+## License
+[MIT](LICENSE)
